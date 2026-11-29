@@ -19,11 +19,24 @@ function saveToLocalStorage(results) {
         console.error('Помилка збереження у localStorage:', error);
     }
 }
+function sanitizeResult(item) {
+    if (!item || typeof item !== 'object') return null;
+    const score = Number(item.score), total = Number(item.total);
+    if (!Number.isInteger(score) || !Number.isInteger(total)) return null;
+    if (total < 1 || total > 50 || score < 0 || score > total) return null;
+    const clean = { date: typeof item.date === 'string' ? item.date.slice(0, 40) : '', score, total };
+    if (Number.isInteger(item.id) && item.id > 0) clean.id = item.id;
+    return clean;
+}
+
+function sanitizeResults(list) {
+    return Array.isArray(list) ? list.map(sanitizeResult).filter(Boolean) : [];
+}
 
 function loadFromLocalStorage() {
     try {
         const raw = localStorage.getItem(LOCAL_STORAGE_KEY);
-        return raw ? JSON.parse(raw) : [];
+        return raw ? sanitizeResults(JSON.parse(raw)) : [];
     } catch (error) {
         console.error('Пошкоджені дані в localStorage:', error);
         return [];
@@ -72,7 +85,7 @@ async function getAllResultsDB() {
         const store = tx.objectStore(STORE_NAME);
         const request = store.getAll();
 
-        request.onsuccess = () => resolve(request.result || []);
+        request.onsuccess = () => resolve(sanitizeResults(request.result));
         request.onerror = () => reject(request.error);
     });
 }
